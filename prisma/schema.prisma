@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Business {
+  id        String   @id @default(cuid())
+  name      String
+  industry  String
+  currency  String   @default("INR")
+  locale    String   @default("en-IN")
+  about     String   @default("")
+  brandTone String   @default("friendly, professional")
+  createdAt DateTime @default(now())
+
+  products  Product[]
+  customers Customer[]
+  orders    Order[]
+  enquiries Enquiry[]
+  faqs      Faq[]
+}
+
+model Product {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  sku        String
+  category   String
+  unitPrice  Float
+  unitCost   Float
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  business   Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@unique([businessId, sku])
+  @@index([businessId])
+}
+
+model Customer {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  phone      String
+  email      String?
+  city       String?
+  segment    String   @default("retail")
+  createdAt  DateTime @default(now())
+
+  business  Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  orders    Order[]
+  enquiries Enquiry[]
+
+  @@index([businessId])
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  businessId String
+  customerId String
+  placedAt   DateTime
+  status     String   @default("completed")
+  channel    String   @default("whatsapp")
+
+  business   Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items      OrderItem[]
+
+  @@index([businessId, placedAt])
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  unitPrice Float
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+/// A customer enquiry / lead. `respondedAt` drives the follow-up SLA metrics that
+/// let Ressa say "12 enquiries haven't received a follow-up".
+model Enquiry {
+  id            String    @id @default(cuid())
+  businessId    String
+  customerId    String?
+  contactName   String
+  contactPhone  String
+  channel       String    @default("whatsapp")
+  message       String
+  intent        String    @default("general")
+  estimatedValue Float    @default(0)
+  status        String    @default("new")
+  receivedAt    DateTime
+  respondedAt   DateTime?
+  closedAt      DateTime?
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, receivedAt])
+}
+
+model Faq {
+  id         String @id @default(cuid())
+  businessId String
+  question   String
+  answer     String
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
